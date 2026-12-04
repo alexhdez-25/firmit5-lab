@@ -123,7 +123,39 @@ GitHub Pages publica la carpeta `web/` y el motor Python, que corre en el navega
 - Para que varias personas compartan los mismos datos, use el servidor local (sección 1), o un servidor en la nube como siguiente paso.
 - **No cargue datos reales de pacientes** en la demostración: es pública y sin cifrado.
 
-## 3. Estructura
+## 3. Guardar los datos en GitHub (archivo JSON)
+
+En GitHub Pages, sin esta conexión, los cambios quedan solo en el navegador donde se hicieron. Con la conexión, la app guarda los datos en un archivo JSON (`estado.json`) dentro de un **repositorio privado** de GitHub:
+
+- Cada cambio **sobrescribe** ese archivo, y queda un commit por cada guardado.
+- Los demás equipos conectados leen el archivo al abrir la app y luego cada 30 segundos.
+- Si dos equipos guardan a la vez, la app toma la versión más reciente del archivo, vuelve a aplicar sus propios cambios y guarda. No se pierde ningún cambio.
+
+1. **Cree el repositorio de datos.** En GitHub, pulse **New repository**, póngale el nombre `firmit5-datos`, márquelo como **Private** y active **Add a README file**. Pulse **Create**.
+2. **Cree el token.** Vaya a su foto de perfil › **Settings › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token**.
+   - Nombre: `firmit5-datos`. Expiración: 90 días.
+   - En **Repository access**, elija **Only select repositories** y seleccione `firmit5-datos`.
+   - En **Permissions › Repository permissions › Contents**, elija **Read and write**.
+   - Pulse **Generate token** y copie el token (empieza por `github_pat_`). GitHub lo muestra una sola vez.
+3. **Conecte cada equipo.** Abra la app (consola o portal). En la pantalla de ingreso pulse **Guardar en GitHub…**; si ya ingresó como administrador, vaya a **Administración › Datos**. Complete estos datos y pulse **Conectar**:
+   - Usuario de GitHub: su usuario.
+   - Repositorio: `firmit5-datos`.
+   - Rama: `main`.
+   - Archivo: `estado.json`.
+   - Token: el que copió.
+4. **Cómo funciona la conexión.**
+   - El primer equipo que se conecta crea `estado.json` con sus datos.
+   - Los siguientes equipos cargan ese archivo.
+   - La barra superior indica «Guardado en GitHub · hora».
+
+Avisos:
+- El token queda guardado en ese navegador. Conecte solo equipos del centro. No entregue el token a pacientes ni lo escriba en el código.
+- Use datos ficticios.
+- Es una emulación de base de datos para demostración. Para operar con pacientes reales se necesita un servidor con base de datos y cifrado.
+
+En el servidor local (sección 1) no hace falta esta conexión: los datos ya se guardan en `instance/firmit5.db`.
+
+## 4. Estructura
 
 ```
 app.py                  Servidor local (Flask + SQLite); sirve la consola y el portal

@@ -64,7 +64,9 @@
         <tr><td class="mono">medico2</td><td>Médico · Dr. Luis F. Peña</td><td class="mono">demo123</td></tr>
         <tr><td class="mono">enfermeria</td><td>Enfermería</td><td class="mono">demo123</td></tr>
         <tr><td class="mono">recepcion</td><td>Recepción y caja</td><td class="mono">demo123</td></tr></table></details>
+      ${Api.sync.available() ? '<div class="switch-portal row" style="justify-content:space-between">Datos: <span class="syncbadge chip"></span><button class="btn sm" type="button" data-sync-open>Guardar en GitHub…</button></div>' : ""}
       <div class="switch-portal">¿Es paciente? Ingrese por el <a href="paciente/">portal del paciente</a>.</div></div></section></div>`;
+    if (Api.sync.available()) F5.paintSync(Api.sync.status());
     $("#lp").focus();
     $("#fLogin").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -80,7 +82,7 @@
       <nav class="nav" aria-label="Secciones"><div class="grp">Operación</div>${nav.map((v) => `<a href="#${v}" data-r="${v}">${ICONS[VIEWS[v][1]]}<span>${VIEWS[v][0]}</span>${v === "mensajes" ? '<span class="badge" id="navUnread" hidden></span>' : ""}</a>`).join("")}</nav>
       <div class="foot"><label class="check small"><input type="checkbox" id="tgPrc"> Mostrar referencias normativas</label>
         <div class="me"><span class="avatar">${esc(initials(S.me.name))}</span><div class="grow"><b>${esc(S.me.name)}</b><small>${esc(S.me.role_name)}</small></div><button class="btn ghost sm" type="button" id="btnOut" title="Salir" aria-label="Salir">${ICONS.out}</button></div></div></aside>
-      <div class="main">${Api.mode === "browser" ? '<div class="modebar">Demostración en el navegador: el motor Python corre aquí y los datos se guardan solo en este navegador.</div>' : ""}
+      <div class="main">${Api.mode === "browser" ? '<div class="modebar row">Demostración en el navegador (motor Python aquí). <span class="syncbadge chip"></span><button class="link small" type="button" data-sync-open style="font-weight:500;color:var(--blue)">Configurar guardado en GitHub</button></div>' : ""}
       <div class="topbar"><span class="eyebrow">${esc(S.config.center)}</span><span class="clock" id="clock"></span></div><div class="content" id="content"></div></div></div>`;
     $("#btnOut").addEventListener("click", async () => { await Api.logout(); location.hash = ""; showLogin(); });
     $("#tgPrc").addEventListener("change", (e) => document.body.classList.toggle("showprc", e.target.checked));
@@ -104,6 +106,7 @@
     if (view === "direccion") drawTrend();
     if (view === "mensajes") { const m = $(".msgs"); if (m) m.scrollTop = m.scrollHeight; }
     hydrateImages(S.files, $("#content"));
+    if (Api.sync.available()) F5.paintSync(Api.sync.status());
   }
   const head = (title, sub, right = "") => `<div class="pagehead"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div><div class="row">${right}</div></div>`;
 
@@ -491,10 +494,11 @@
       h = `<div class="card"><div class="hd"><h2>Bitácora completa</h2><input type="search" id="aFilter" placeholder="Filtrar por persona, acción o código" style="max-width:320px"></div>
         <div class="scroll"><table style="margin-top:8px" id="aTable"><tr><th>Fecha y hora</th><th>Quién</th><th>Acción</th><th>Referencia</th></tr>${S.audit.slice().reverse().map((a) => `<tr><td class="mono">${esc(a[0])}</td><td>${esc(a[1])}</td><td>${esc(a[2])}</td><td class="mono">${esc(a[3])}</td></tr>`).join("")}</table></div></div>`;
     } else {
-      h = `<div class="card"><h2>Datos</h2><p class="sub" style="margin-top:6px">${Api.mode === "server" ? "Los datos se guardan en instance/firmit5.db en su PC. Antes de importar o restaurar se guarda una copia de seguridad automática." : "Demostración en el navegador: los datos se guardan solo en este navegador. Los adjuntos que suba aquí ocupan espacio del navegador (máx. ~900 KB por archivo)."}</p>
+      h = `<div class="card"><h2>Datos</h2><p class="sub" style="margin-top:6px">${Api.mode === "server" ? "Los datos se guardan en instance/firmit5.db en su PC. Antes de importar o restaurar se guarda una copia de seguridad automática." : (Api.sync.config() ? `Demostración en el navegador conectada a GitHub: cada cambio se guarda en ${esc(Api.sync.config().owner)}/${esc(Api.sync.config().repo)}/${esc(Api.sync.config().path)}.` : "Demostración en el navegador: sin conexión a GitHub, los datos se guardan solo en este navegador.") + " Máximo ~900 KB por adjunto."}</p>
         <div class="row" style="margin-top:12px"><button class="btn" type="button" data-adm="export">${ICONS.dl} Descargar copia (JSON)</button>
         <label class="btn" for="impFile" style="margin:0">Importar copia…</label><input type="file" id="impFile" accept="application/json,.json" hidden>
-        <button class="btn danger" type="button" data-adm="reset">Restaurar datos de demostración</button></div></div>`;
+        <button class="btn danger" type="button" data-adm="reset">Restaurar datos de demostración</button></div></div>
+        ${Api.sync.available() ? `<div class="card" style="margin-top:14px"><div class="hd"><h2>Guardar en GitHub (archivo JSON)</h2></div><p class="sub" style="margin:4px 0 12px">Para que los cambios se conserven y se compartan entre equipos, conecte la app a un archivo JSON en un repositorio privado de GitHub. Cada cambio sobrescribe ese archivo.</p>${F5.syncForm()}</div>` : ""}`;
     }
     return head("Administración", "Configuración, personal, accesos y catálogos", `<span class="chip acc">${Api.mode === "server" ? "Servidor local (Python)" : "Python en el navegador"}</span>`)
       + `<div class="tabs" role="tablist">${ATABS.map(([k, t]) => `<button role="tab" type="button" aria-selected="${atab === k}" data-atab="${k}">${t}</button>`).join("")}</div>${h}`;
@@ -720,6 +724,7 @@
     try { await Api.init((m) => { const el = $("#loadMsg"); if (el) el.textContent = m; }); }
     catch (err) { $("#loadMsg").textContent = "No se pudo iniciar: " + err.message; return; }
     Api.onExternalChange(refresh);
+    F5.initSync(async () => { if (!S) return showLogin(); const x = await Api.state(); if (x.ok && x.state.me.role !== "paciente") { S = x.state; render(); } else showLogin("Los datos cambiaron. Vuelva a ingresar."); });
     const r = await Api.state();
     if (r.ok && r.state.me.role !== "paciente") { S = r.state; start(); } else showLogin();
   })();

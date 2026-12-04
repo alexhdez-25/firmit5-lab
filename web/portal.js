@@ -47,7 +47,9 @@
         <tr><td class="mono">carlos.henriquez</td><td>Carlos Henríquez · diabetes tipo 2</td></tr>
         <tr><td class="mono">sofia.alvarenga</td><td>Sofía Alvarenga</td></tr>
         <tr><td class="mono">tutor.portillo</td><td>Responsable de Lucía Portillo (menor)</td></tr></table></details>
+      ${Api.sync.available() ? '<div class="switch-portal row" style="justify-content:space-between">Datos: <span class="syncbadge chip"></span><button class="btn sm" type="button" data-sync-open>Guardar en GitHub…</button></div>' : ""}
       <div class="switch-portal">¿Es personal del centro? Ingrese por la <a href="${B || "./"}">consola del centro</a>.</div></div></section></div>`;
+    if (Api.sync.available()) F5.paintSync(Api.sync.status());
     $("#lp").focus();
     $("#fLogin").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -61,7 +63,7 @@
     $("#app").innerHTML = `<div class="pp"><header class="pp-top"><div class="in"><img src="${B}logo.png" alt="Firmit5"><span class="tag">PORTAL DEL PACIENTE</span>
       <div class="who"><span class="avatar" style="width:32px;height:32px;font-size:12px">${esc(initials(S.me.name))}</span><span class="small" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(S.me.name)}</b></span><button class="btn ghost sm" type="button" id="btnOut" aria-label="Salir" title="Salir">${ICONS.out}</button></div></div>
       <nav class="pp-nav" role="tablist" id="ppNav"></nav></header>
-      ${Api.mode === "browser" ? '<div class="modebar" style="padding-left:20px">Demostración en el navegador: los datos se guardan solo en este navegador.</div>' : ""}
+      ${Api.mode === "browser" ? '<div class="modebar row" style="padding-left:20px">Demostración en el navegador. <span class="syncbadge chip"></span></div>' : ""}
       <main class="pp-main" id="content"></main><nav class="pp-tabs" role="tablist" id="ppTabs"></nav></div>`;
     $("#btnOut").addEventListener("click", async () => { await Api.logout(); showLogin(); });
     render();
@@ -74,6 +76,7 @@
     $("#content").innerHTML = { inicio: vInicio, citas: vCitas, salud: vSalud, mensajes: vMensajes, datos: vDatos }[tab]();
     hydrateImages(S.files, $("#content"));
     if (tab === "mensajes") { const m = $(".msgs"); if (m) m.scrollTop = m.scrollHeight; }
+    if (Api.sync.available()) F5.paintSync(Api.sync.status());
   }
 
   // ================================================================ inicio
@@ -198,6 +201,7 @@
     try { await Api.init((m) => { const el = $("#loadMsg"); if (el) el.textContent = m; }); }
     catch (err) { $("#loadMsg").textContent = "No se pudo iniciar: " + err.message; return; }
     Api.onExternalChange(refresh);
+    F5.initSync(async () => { if (!S) return showLogin(); const x = await Api.state(); if (x.ok && x.state.me.role === "paciente") { S = x.state; render(); } else showLogin(); });
     const r = await Api.state();
     if (r.ok && r.state.me.role === "paciente") { S = r.state; start(); } else showLogin();
   })();

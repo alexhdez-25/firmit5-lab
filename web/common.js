@@ -148,5 +148,51 @@
     }).join("");
   }
 
-  window.F5 = { healthCards, $, $$, esc, cap, fmtDate, fmtDT, fmtTime, dayKey, initials, greet, kb, EXT, ICONS, toast, modal, closeModal, viewFile, closeViewer, attChip, thumb, hydrateImages, readUploads, pendingChip, riskBadge, trendChip, statusChip, refStepper, REF_STATES, bpChart };
+
+  // ---------------------------------------------------------------- guardado en GitHub
+  const syncText = (st) => {
+    if (!Api.sync || !Api.sync.available()) return "";
+    const t = st.at ? st.at.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : "";
+    return { off: "Datos solo en este navegador", connecting: "Conectando con GitHub…", pending: "Cambios por guardar en GitHub…", saving: "Guardando en GitHub…",
+      saved: `Guardado en GitHub · ${t}`, error: "Error al guardar en GitHub" }[st.state] || "";
+  };
+  const syncTone = (s) => ({ saved: "ok", error: "bad", pending: "warn", saving: "acc", connecting: "acc" }[s] || "");
+  function paintSync(st) {
+    $$(".syncbadge").forEach((el) => { el.className = "syncbadge chip " + syncTone(st.state); el.innerHTML = `<span class="dot"></span>${esc(syncText(st))}`; el.title = st.state === "error" ? st.message : st.target || ""; });
+    $$(".syncmsg").forEach((el) => { el.hidden = !st.message; el.className = "syncmsg rule " + (st.state === "error" ? "bad" : "ok"); el.textContent = st.message || ""; });
+  }
+  function syncForm() {
+    const c = Api.sync.config() || { branch: "main", path: "estado.json" };
+    return `<div class="formgrid"><div><label for="syOwner">Usuario u organización de GitHub</label><input type="text" id="syOwner" value="${esc(c.owner || "")}" placeholder="SU_USUARIO" autocomplete="off"></div>
+      <div><label for="syRepo">Repositorio de datos (privado)</label><input type="text" id="syRepo" value="${esc(c.repo || "firmit5-datos")}" autocomplete="off"></div>
+      <div><label for="syBranch">Rama</label><input type="text" id="syBranch" value="${esc(c.branch || "main")}"></div>
+      <div><label for="syPath">Archivo JSON</label><input type="text" id="syPath" value="${esc(c.path || "estado.json")}"></div></div>
+      <label for="syToken" style="margin-top:10px">Token de GitHub (fine-grained, permiso «Contents: Read and write» solo sobre ese repositorio)</label>
+      <input type="password" id="syToken" autocomplete="off" placeholder="${c.token ? "Guardado: " + esc(c.token) + " · deje vacío para conservarlo" : "github_pat_…"}">
+      <div class="syncmsg rule" hidden style="margin-top:10px"></div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="syConnect">${c.owner ? "Guardar y reconectar" : "Conectar"}</button>
+      ${c.owner ? '<button class="btn" type="button" id="syNow">Guardar ahora</button><button class="btn" type="button" id="syReload">Traer cambios de GitHub</button><button class="btn danger" type="button" id="syOff">Desconectar este equipo</button>' : ""}<span class="syncbadge chip"></span></div>
+      <p class="sub small" style="margin-top:10px">El token se guarda solo en este navegador. Cada cambio sobrescribe el archivo en GitHub (queda un commit por guardado) y los demás equipos conectados lo leen cada 30 segundos. Use solo datos ficticios.</p>`;
+  }
+  function syncDialog() {
+    modal(`<h2>Guardar los datos en GitHub</h2><p class="sub" style="margin:4px 0 12px">Conecte este equipo al archivo JSON donde se guardan los datos del centro. Todos los equipos conectados al mismo archivo comparten los datos.</p>${syncForm()}<div class="mfoot"><button class="btn" type="button" data-close>Cerrar</button></div>`, { wide: true });
+    paintSync(Api.sync.status());
+  }
+  let syncChanged = null;   // la interfaz registra aquí cómo recargarse
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("#syConnect,#syNow,#syReload,#syOff,[data-sync-open]"); if (!b || !Api.sync) return;
+    if (b.dataset.syncOpen !== undefined) return syncDialog();
+    b.disabled = true;
+    let r;
+    if (b.id === "syConnect") r = await Api.sync.connect({ owner: $("#syOwner").value, repo: $("#syRepo").value, branch: $("#syBranch").value, path: $("#syPath").value, token: $("#syToken").value });
+    if (b.id === "syNow") r = await Api.sync.saveNow();
+    if (b.id === "syReload") r = await Api.sync.reload();
+    if (b.id === "syOff") r = Api.sync.disconnect();
+    b.disabled = false;
+    toast(r.ok ? r.message : r.error, !r.ok);
+    if (r.ok && (b.id === "syConnect" || b.id === "syOff")) { closeModal(); if (syncChanged) syncChanged(); }
+  });
+  function initSync(onChange) { syncChanged = onChange; if (Api.sync && Api.sync.available()) Api.sync.onStatus(paintSync); }
+
+  window.F5 = { syncForm, syncDialog, initSync, paintSync, healthCards, $, $$, esc, cap, fmtDate, fmtDT, fmtTime, dayKey, initials, greet, kb, EXT, ICONS, toast, modal, closeModal, viewFile, closeViewer, attChip, thumb, hydrateImages, readUploads, pendingChip, riskBadge, trendChip, statusChip, refStepper, REF_STATES, bpChart };
 })();
